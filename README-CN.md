@@ -1,4 +1,4 @@
-# 🎬 Huobao Drama - AI 短剧生成平台
+# 🎬 JAdrama - AI 短剧生成平台
 
 <div align="center">
 
@@ -18,7 +18,7 @@
 
 ## 📖 项目简介
 
-Huobao Drama 是一个基于 AI 的短剧自动化生产平台，实现从剧本生成、角色设计、分镜制作到视频合成的全流程自动化。
+JAdrama 是一个基于 AI 的短剧自动化生产平台，实现从剧本生成、角色设计、分镜制作到视频合成的全流程自动化。
 
 火宝短剧商业版地址：[火宝短剧商业版](https://drama.chatfire.site/shortvideo)
 
@@ -141,7 +141,7 @@ vim configs/config.yaml
 
 ```yaml
 app:
-  name: "Huobao Drama API"
+  name: "JAdrama API"
   version: "1.0.0"
   debug: true # 开发环境设为true，生产环境设为false
 
@@ -184,8 +184,8 @@ ai:
 
 ```bash
 # 克隆项目
-git clone https://github.com/chatfire-AI/huobao-drama.git
-cd huobao-drama
+git clone https://github.com/fran0220/JAdrama.git
+cd JAdrama
 
 # 安装Go依赖
 go mod download
@@ -317,21 +317,21 @@ docker-compose down
 ```bash
 # 从 Docker Hub 运行
 docker run -d \
-  --name huobao-drama \
+  --name jadrama \
   -p 5678:5678 \
   -v $(pwd)/data:/app/data \
   --restart unless-stopped \
-  huobao/huobao-drama:latest
+  fran0220/jadrama:latest
 
 # 查看日志
-docker logs -f huobao-drama
+docker logs -f jadrama
 ```
 
 **本地构建**（可选）：
 
 ```bash
 docker build -t huobao-drama:latest .
-docker run -d --name huobao-drama -p 5678:5678 -v $(pwd)/data:/app/data huobao-drama:latest
+docker run -d --name jadrama -p 5678:5678 -v $(pwd)/data:/app/data huobao-drama:latest
 ```
 
 **Docker 部署优势：**

@@ -1,4 +1,4 @@
-# 🎬 Huobao Drama - AI ショートドラマ制作プラットフォーム
+# 🎬 JAdrama - AI ショートドラマ制作プラットフォーム
 
 <div align="center">
 
@@ -141,7 +141,7 @@ vim configs/config.yaml
 
 ```yaml
 app:
-  name: "Huobao Drama API"
+  name: "JAdrama API"
   version: "1.0.0"
   debug: true # 開発環境ではtrue、本番環境ではfalseに設定
 
@@ -184,8 +184,8 @@ ai:
 
 ```bash
 # プロジェクトをクローン
-git clone https://github.com/chatfire-AI/huobao-drama.git
-cd huobao-drama
+git clone https://github.com/fran0220/JAdrama.git
+cd JAdrama
 
 # Go依存関係をインストール
 go mod download
@@ -317,21 +317,21 @@ docker-compose down
 ```bash
 # Docker Hubから実行
 docker run -d \
-  --name huobao-drama \
+  --name jadrama \
   -p 5678:5678 \
   -v $(pwd)/data:/app/data \
   --restart unless-stopped \
-  huobao/huobao-drama:latest
+  fran0220/jadrama:latest
 
 # ログを表示
-docker logs -f huobao-drama
+docker logs -f jadrama
 ```
 
 **ローカルビルド**（オプション）：
 
 ```bash
 docker build -t huobao-drama:latest .
-docker run -d --name huobao-drama -p 5678:5678 -v $(pwd)/data:/app/data huobao-drama:latest
+docker run -d --name jadrama -p 5678:5678 -v $(pwd)/data:/app/data huobao-drama:latest
 ```
 
 **Docker デプロイの利点：**
