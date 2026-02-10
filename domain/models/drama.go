@@ -92,23 +92,16 @@ func (e *Episode) TableName() string {
 type Storyboard struct {
 	ID               uint           `gorm:"primaryKey;autoIncrement" json:"id"`
 	EpisodeID        uint           `gorm:"not null;index:idx_storyboards_episode_id" json:"episode_id"`
+	GridGroupID      *uint          `gorm:"index" json:"grid_group_id"`
+	GridIndex        *int           `json:"grid_index"`
 	SceneID          *uint          `gorm:"index:idx_storyboards_scene_id;column:scene_id" json:"scene_id"`
 	StoryboardNumber int            `gorm:"not null;column:storyboard_number" json:"storyboard_number"`
 	Title            *string        `gorm:"size:255" json:"title"`
-	Location         *string        `gorm:"size:255" json:"location"`
-	Time             *string        `gorm:"size:255" json:"time"`
-	ShotType         *string        `gorm:"size:100" json:"shot_type"`
-	Angle            *string        `gorm:"size:100" json:"angle"`
-	Movement         *string        `gorm:"size:100" json:"movement"`
+	Description      *string        `gorm:"type:text" json:"description"`
 	Action           *string        `gorm:"type:text" json:"action"`
-	Result           *string        `gorm:"type:text" json:"result"`
-	Atmosphere       *string        `gorm:"type:text" json:"atmosphere"`
+	Dialogue         *string        `gorm:"type:text" json:"dialogue"`
 	ImagePrompt      *string        `gorm:"type:text" json:"image_prompt"`
 	VideoPrompt      *string        `gorm:"type:text" json:"video_prompt"`
-	BgmPrompt        *string        `gorm:"type:text" json:"bgm_prompt"`
-	SoundEffect      *string        `gorm:"size:255" json:"sound_effect"`
-	Dialogue         *string        `gorm:"type:text" json:"dialogue"`
-	Description      *string        `gorm:"type:text" json:"description"`
 	Duration         int            `gorm:"default:5" json:"duration"`
 	ComposedImage    *string        `gorm:"type:text" json:"composed_image"`
 	VideoURL         *string        `gorm:"type:text" json:"video_url"`
@@ -118,6 +111,7 @@ type Storyboard struct {
 	DeletedAt        gorm.DeletedAt `gorm:"index" json:"-"`
 
 	Episode    Episode     `gorm:"foreignKey:EpisodeID;constraint:OnDelete:CASCADE" json:"episode,omitempty"`
+	GridGroup  *GridGroup  `gorm:"foreignKey:GridGroupID" json:"grid_group,omitempty"`
 	Background *Scene      `gorm:"foreignKey:SceneID" json:"background,omitempty"`
 	Characters []Character `gorm:"many2many:storyboard_characters;" json:"characters,omitempty"`
 	Props      []Prop      `gorm:"many2many:storyboard_props;" json:"props,omitempty"`

@@ -491,40 +491,12 @@ func (s *ImageGenerationService) getImageClient(provider string) (image.ImageCli
 		return nil, fmt.Errorf("no image AI config found: %w", err)
 	}
 
-	// 使用第一个模型
 	model := ""
 	if len(config.Model) > 0 {
 		model = config.Model[0]
 	}
 
-	// 使用配置中的 provider，如果没有则使用传入的 provider
-	actualProvider := config.Provider
-	if actualProvider == "" {
-		actualProvider = provider
-	}
-
-	// 根据 provider 自动设置默认端点
-	var endpoint string
-	var queryEndpoint string
-
-	switch actualProvider {
-	case "openai", "dalle":
-		endpoint = "/images/generations"
-		return image.NewOpenAIImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	case "chatfire":
-		endpoint = "/images/generations"
-		return image.NewOpenAIImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	case "volcengine", "volces", "doubao":
-		endpoint = "/images/generations"
-		queryEndpoint = ""
-		return image.NewVolcEngineImageClient(config.BaseURL, config.APIKey, model, endpoint, queryEndpoint), nil
-	case "gemini", "google":
-		endpoint = "/v1beta/models/{model}:generateContent"
-		return image.NewGeminiImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	default:
-		endpoint = "/images/generations"
-		return image.NewOpenAIImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	}
+	return image.NewGeminiProxyClient(config.BaseURL, config.APIKey, model), nil
 }
 
 // getImageClientWithModel 根据模型名称获取图片客户端
@@ -532,7 +504,6 @@ func (s *ImageGenerationService) getImageClientWithModel(provider string, modelN
 	var config *models.AIServiceConfig
 	var err error
 
-	// 如果指定了模型，尝试获取对应的配置
 	if modelName != "" {
 		config, err = s.aiService.GetConfigForModel("image", modelName)
 		if err != nil {
@@ -549,40 +520,12 @@ func (s *ImageGenerationService) getImageClientWithModel(provider string, modelN
 		}
 	}
 
-	// 使用指定的模型或配置中的第一个模型
 	model := modelName
 	if model == "" && len(config.Model) > 0 {
 		model = config.Model[0]
 	}
 
-	// 使用配置中的 provider，如果没有则使用传入的 provider
-	actualProvider := config.Provider
-	if actualProvider == "" {
-		actualProvider = provider
-	}
-
-	// 根据 provider 自动设置默认端点
-	var endpoint string
-	var queryEndpoint string
-
-	switch actualProvider {
-	case "openai", "dalle":
-		endpoint = "/images/generations"
-		return image.NewOpenAIImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	case "chatfire":
-		endpoint = "/images/generations"
-		return image.NewOpenAIImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	case "volcengine", "volces", "doubao":
-		endpoint = "/images/generations"
-		queryEndpoint = ""
-		return image.NewVolcEngineImageClient(config.BaseURL, config.APIKey, model, endpoint, queryEndpoint), nil
-	case "gemini", "google":
-		endpoint = "/v1beta/models/{model}:generateContent"
-		return image.NewGeminiImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	default:
-		endpoint = "/images/generations"
-		return image.NewOpenAIImageClient(config.BaseURL, config.APIKey, model, endpoint), nil
-	}
+	return image.NewGeminiProxyClient(config.BaseURL, config.APIKey, model), nil
 }
 
 func (s *ImageGenerationService) GetImageGeneration(imageGenID uint) (*models.ImageGeneration, error) {
@@ -778,7 +721,6 @@ func (s *ImageGenerationService) BatchGenerateImagesForEpisode(episodeID string)
 		if err != nil {
 			s.log.Errorw("Failed to generate image for background",
 				"scene_id", bg.ID,
-				"location", bg.Location,
 				"error", err)
 			s.db.Model(bg).Update("status", "failed")
 			continue
@@ -786,9 +728,7 @@ func (s *ImageGenerationService) BatchGenerateImagesForEpisode(episodeID string)
 
 		s.log.Infow("Background image generation started",
 			"scene_id", bg.ID,
-			"image_gen_id", imageGen.ID,
-			"location", bg.Location,
-			"time", bg.Time)
+			"image_gen_id", imageGen.ID)
 
 		results = append(results, imageGen)
 	}
@@ -1093,14 +1033,6 @@ func (s *ImageGenerationService) extractBackgroundsWithAI(storyboards []models.S
 	// 构建场景列表文本，使用SceneNumber而不是索引
 	var scenesText string
 	for _, storyboard := range storyboards {
-		location := ""
-		if storyboard.Location != nil {
-			location = *storyboard.Location
-		}
-		time := ""
-		if storyboard.Time != nil {
-			time = *storyboard.Time
-		}
 		action := ""
 		if storyboard.Action != nil {
 			action = *storyboard.Action
@@ -1110,8 +1042,8 @@ func (s *ImageGenerationService) extractBackgroundsWithAI(storyboards []models.S
 			description = *storyboard.Description
 		}
 
-		scenesText += fmt.Sprintf("镜头%d:\n地点: %s\n时间: %s\n动作: %s\n描述: %s\n\n",
-			storyboard.StoryboardNumber, location, time, action, description)
+		scenesText += fmt.Sprintf("镜头%d:\n动作: %s\n描述: %s\n\n",
+			storyboard.StoryboardNumber, action, description)
 	}
 
 	// 使用国际化提示词
@@ -1267,41 +1199,48 @@ Please strictly follow the JSON format and ensure:
 }
 
 // extractUniqueBackgrounds 从分镜头中提取唯一背景（代码逻辑，作为AI提取的备份）
-func (s *ImageGenerationService) extractUniqueBackgrounds(scenes []models.Storyboard) []BackgroundInfo {
-	backgroundMap := make(map[string]*BackgroundInfo)
-
-	for _, scene := range scenes {
-		if scene.Location == nil || scene.Time == nil {
-			continue
-		}
-
-		// 使用 location + time 作为唯一标识
-		key := *scene.Location + "|" + *scene.Time
-
-		if bg, exists := backgroundMap[key]; exists {
-			// 背景已存在，添加scene ID
-			bg.SceneIDs = append(bg.SceneIDs, scene.ID)
-			bg.StoryboardCount++
-		} else {
-			// 新背景 - 使用ImagePrompt构建背景提示词
-			prompt := ""
-			if scene.ImagePrompt != nil {
-				prompt = *scene.ImagePrompt
-			}
-			backgroundMap[key] = &BackgroundInfo{
-				Location:        *scene.Location,
-				Time:            *scene.Time,
-				Prompt:          prompt,
-				SceneIDs:        []uint{scene.ID},
-				StoryboardCount: 1,
-			}
+// 通过 SceneID 关联 Scene 模型来获取 Location/Time 信息
+func (s *ImageGenerationService) extractUniqueBackgrounds(storyboards []models.Storyboard) []BackgroundInfo {
+	// 收集所有 SceneID
+	sceneIDs := make(map[uint]bool)
+	storyboardsByScene := make(map[uint][]models.Storyboard)
+	for _, sb := range storyboards {
+		if sb.SceneID != nil {
+			sceneIDs[*sb.SceneID] = true
+			storyboardsByScene[*sb.SceneID] = append(storyboardsByScene[*sb.SceneID], sb)
 		}
 	}
 
-	// 转换为切片
+	if len(sceneIDs) == 0 {
+		return nil
+	}
+
+	// 批量查询 Scene
+	var ids []uint
+	for id := range sceneIDs {
+		ids = append(ids, id)
+	}
+	var scenes []models.Scene
+	if err := s.db.Where("id IN ?", ids).Find(&scenes).Error; err != nil {
+		s.log.Errorw("Failed to load scenes for background extraction", "error", err)
+		return nil
+	}
+
+	// 构建背景信息
 	var backgrounds []BackgroundInfo
-	for _, bg := range backgroundMap {
-		backgrounds = append(backgrounds, *bg)
+	for _, scene := range scenes {
+		sbs := storyboardsByScene[scene.ID]
+		var sbIDs []uint
+		for _, sb := range sbs {
+			sbIDs = append(sbIDs, sb.ID)
+		}
+		backgrounds = append(backgrounds, BackgroundInfo{
+			Location:        scene.Location,
+			Time:            scene.Time,
+			Prompt:          scene.Prompt,
+			SceneIDs:        sbIDs,
+			StoryboardCount: len(sbs),
+		})
 	}
 
 	return backgrounds

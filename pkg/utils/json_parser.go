@@ -107,26 +107,47 @@ func SafeParseAIJSON(aiResponse string, v interface{}) error {
 
 // attemptJSONRepair 尝试修复常见的JSON问题
 func attemptJSONRepair(jsonStr string) string {
-	// 1. 处理未闭合的字符串
-	// 如果最后一个字符不是 }，尝试补全
 	trimmed := strings.TrimSpace(jsonStr)
 
-	// 2. 检查是否有未闭合的引号
+	// 对于截断的数组JSON，先尝试回退到最后一个完整的数组元素
+	if strings.HasPrefix(trimmed, "[") {
+		repaired := truncateToLastCompleteElement(trimmed)
+		if repaired != "" && repaired != trimmed {
+			var js json.RawMessage
+			if json.Unmarshal([]byte(repaired), &js) == nil {
+				return repaired
+			}
+		}
+	}
+
+	// 对于包含"storyboards"键的对象格式，也尝试回退
+	if strings.HasPrefix(trimmed, "{") && strings.Contains(trimmed[:minInt(200, len(trimmed))], `"storyboards"`) {
+		arrStart := strings.Index(trimmed, "[")
+		if arrStart > 0 {
+			arrPart := trimmed[arrStart:]
+			repairedArr := truncateToLastCompleteElement(arrPart)
+			if repairedArr != "" {
+				prefix := trimmed[:arrStart]
+				repaired := prefix + repairedArr + "}"
+				var js json.RawMessage
+				if json.Unmarshal([]byte(repaired), &js) == nil {
+					return repaired
+				}
+			}
+		}
+	}
+
+	// 回退方案：简单的括号补全
 	if strings.Count(trimmed, `"`)%2 != 0 {
-		// 有奇数个引号，尝试补全最后一个引号
 		trimmed += `"`
 	}
 
-	// 3. 统计括号
 	openBraces := strings.Count(trimmed, "{")
 	closeBraces := strings.Count(trimmed, "}")
 	openBrackets := strings.Count(trimmed, "[")
 	closeBrackets := strings.Count(trimmed, "]")
 
-	// 4. 处理多余的闭合括号（从末尾移除）
-	// 这是 AI 生成 JSON 时常见的问题
 	for closeBrackets > openBrackets && len(trimmed) > 0 {
-		// 从末尾向前查找多余的 ]
 		lastIdx := strings.LastIndex(trimmed, "]")
 		if lastIdx >= 0 {
 			trimmed = trimmed[:lastIdx] + trimmed[lastIdx+1:]
@@ -137,7 +158,6 @@ func attemptJSONRepair(jsonStr string) string {
 	}
 
 	for closeBraces > openBraces && len(trimmed) > 0 {
-		// 从末尾向前查找多余的 }
 		lastIdx := strings.LastIndex(trimmed, "}")
 		if lastIdx >= 0 {
 			trimmed = trimmed[:lastIdx] + trimmed[lastIdx+1:]
@@ -147,23 +167,58 @@ func attemptJSONRepair(jsonStr string) string {
 		}
 	}
 
-	// 重新统计括号（因为可能已修改）
 	openBraces = strings.Count(trimmed, "{")
 	closeBraces = strings.Count(trimmed, "}")
 	openBrackets = strings.Count(trimmed, "[")
 	closeBrackets = strings.Count(trimmed, "]")
 
-	// 5. 补全未闭合的数组
 	for i := 0; i < openBrackets-closeBrackets; i++ {
 		trimmed += "]"
 	}
 
-	// 6. 补全未闭合的对象
 	for i := 0; i < openBraces-closeBraces; i++ {
 		trimmed += "}"
 	}
 
 	return trimmed
+}
+
+// truncateToLastCompleteElement 从截断的JSON数组中回退到最后一个完整的元素
+// 通过从后向前查找 "}," 或 "}\n" 模式来定位最后一个完整对象的结尾
+func truncateToLastCompleteElement(arrayJSON string) string {
+	trimmed := strings.TrimSpace(arrayJSON)
+	if !strings.HasPrefix(trimmed, "[") {
+		return ""
+	}
+
+	// 从末尾向前搜索完整的 "}," 或 "}" 后跟数组元素分隔
+	// 策略：逐步向前找到 "}" 的位置，然后尝试用 "]" 闭合数组
+	searchFrom := len(trimmed) - 1
+	for searchFrom > 0 {
+		idx := strings.LastIndex(trimmed[:searchFrom], "}")
+		if idx <= 0 {
+			break
+		}
+
+		candidate := strings.TrimSpace(trimmed[:idx+1])
+		// 移除末尾可能的逗号
+		candidate = strings.TrimRight(candidate, " \t\n\r,")
+		// 如果末尾不是 }，跳过
+		if !strings.HasSuffix(candidate, "}") {
+			searchFrom = idx
+			continue
+		}
+		candidate += "\n]"
+
+		var js json.RawMessage
+		if json.Unmarshal([]byte(candidate), &js) == nil {
+			return candidate
+		}
+
+		searchFrom = idx
+	}
+
+	return ""
 }
 
 // ExtractJSONFromText 从文本中提取JSON对象或数组

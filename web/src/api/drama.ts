@@ -67,10 +67,6 @@ export const dramaAPI = {
     return request.put(`/dramas/${id}/progress`, data)
   },
 
-  generateStoryboard(episodeId: string) {
-    return request.post(`/episodes/${episodeId}/storyboards`)
-  },
-
   getBackgrounds(episodeId: string) {
     return request.get(`/images/episode/${episodeId}/backgrounds`)
   },
@@ -89,14 +85,6 @@ export const dramaAPI = {
       drama_id: dramaId,
       prompt: prompt
     })
-  },
-
-  getStoryboards(episodeId: string) {
-    return request.get(`/episodes/${episodeId}/storyboards`)
-  },
-
-  updateStoryboard(storyboardId: string, data: any) {
-    return request.put(`/storyboards/${storyboardId}`, data)
   },
 
   updateScene(sceneId: string, data: {
@@ -145,20 +133,4 @@ export const dramaAPI = {
     return request.post(`/episodes/${episodeId}/finalize`, timelineData || {})
   },
 
-  createStoryboard(data: {
-    episode_id: number;
-    storyboard_number: number;
-    title?: string;
-    description?: string;
-    action?: string;
-    dialogue?: string;
-    scene_id?: number;
-    duration: number;
-  }) {
-    return request.post('/storyboards', data)
-  },
-
-  deleteStoryboard(storyboardId: number) {
-    return request.delete(`/storyboards/${storyboardId}`)
-  }
 }

@@ -17,12 +17,7 @@ const routes: RouteRecordRaw[] = [
     name: 'DramaManagement',
     component: () => import('../views/drama/DramaManagement.vue')
   },
-  {
-    path: '/dramas/:id/episode/:episodeNumber',
-    name: 'EpisodeWorkflowNew',
-    component: () => import('../views/drama/EpisodeWorkflow.vue')
-  },
-  {
+{
     path: '/dramas/:id/characters',
     name: 'CharacterExtraction',
     component: () => import('../views/workflow/CharacterExtraction.vue')
@@ -52,15 +47,10 @@ const routes: RouteRecordRaw[] = [
     name: 'Generation',
     component: () => import('../views/generation/ImageGeneration.vue')
   },
-  {
-    path: '/timeline/:id',
-    name: 'TimelineEditor',
-    component: () => import('../views/editor/TimelineEditor.vue')
-  },
-  {
-    path: '/dramas/:dramaId/episode/:episodeNumber/professional',
-    name: 'ProfessionalEditor',
-    component: () => import('../views/drama/ProfessionalEditor.vue')
+{
+    path: '/dramas/:id/episode/:episodeNumber/grid',
+    name: 'GridWorkflow',
+    component: () => import('../views/drama/GridWorkflow.vue')
   },
   {
     path: '/settings/ai-config',

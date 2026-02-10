@@ -296,38 +296,12 @@ func (s *VideoMergeService) getVideoClient(provider string) (video.VideoClient, 
 		return nil, fmt.Errorf("failed to get video config: %w", err)
 	}
 
-	// 使用第一个模型
 	model := ""
 	if len(config.Model) > 0 {
 		model = config.Model[0]
 	}
 
-	// 根据配置中的 provider 创建对应的客户端
-	var endpoint string
-	var queryEndpoint string
-
-	switch config.Provider {
-	case "runway":
-		return video.NewRunwayClient(config.BaseURL, config.APIKey, model), nil
-	case "pika":
-		return video.NewPikaClient(config.BaseURL, config.APIKey, model), nil
-	case "openai", "sora":
-		return video.NewOpenAISoraClient(config.BaseURL, config.APIKey, model), nil
-	case "minimax":
-		return video.NewMinimaxClient(config.BaseURL, config.APIKey, model), nil
-	case "chatfire":
-		endpoint = "/video/generations"
-		queryEndpoint = "/video/task/{taskId}"
-		return video.NewChatfireClient(config.BaseURL, config.APIKey, model, endpoint, queryEndpoint), nil
-	case "doubao", "volces", "ark":
-		endpoint = "/contents/generations/tasks"
-		queryEndpoint = "/generations/tasks/{taskId}"
-		return video.NewVolcesArkClient(config.BaseURL, config.APIKey, model, endpoint, queryEndpoint), nil
-	default:
-		endpoint = "/contents/generations/tasks"
-		queryEndpoint = "/generations/tasks/{taskId}"
-		return video.NewVolcesArkClient(config.BaseURL, config.APIKey, model, endpoint, queryEndpoint), nil
-	}
+	return video.NewJimengClient(config.BaseURL, config.APIKey, model), nil
 }
 
 func (s *VideoMergeService) GetMerge(mergeID uint) (*models.VideoMerge, error) {

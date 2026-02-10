@@ -75,14 +75,13 @@ export interface Storyboard {
   id: string
   episode_id: string
   storyboard_number: number
+  grid_group_id?: number
+  grid_index?: number
   title?: string
   description?: string
-  location?: string
-  time?: string
   duration?: number
   dialogue?: string
   action?: string
-  atmosphere?: string
   image_prompt?: string
   video_prompt?: string
   characters?: any

@@ -248,49 +248,17 @@ const providerConfigs: Record<AIServiceType, ProviderConfig[]> = {
   ],
   image: [
     {
-      id: "volcengine",
-      name: "火山引擎",
-      models: ["doubao-seedream-4-5-251128", "doubao-seedream-4-0-250828"],
-    },
-    {
-      id: "chatfire",
-      name: "Chatfire",
-      models: ["doubao-seedream-4-5-251128", "nano-banana-pro"],
-    },
-    {
       id: "gemini",
-      name: "Google Gemini",
-      models: ["gemini-3-pro-image-preview"],
+      name: "Gemini Proxy",
+      models: ["gemini-3-pro-image-preview-4k", "gemini-3-pro-image-preview"],
     },
-    { id: "openai", name: "OpenAI", models: ["dall-e-3", "dall-e-2"] },
   ],
   video: [
     {
-      id: "volces",
-      name: "火山引擎",
-      models: [
-        "doubao-seedance-1-5-pro-251215",
-        "doubao-seedance-1-0-lite-i2v-250428",
-        "doubao-seedance-1-0-lite-t2v-250428",
-        "doubao-seedance-1-0-pro-250528",
-        "doubao-seedance-1-0-pro-fast-251015",
-      ],
+      id: "jimeng",
+      name: "即梦 (jimeng-api)",
+      models: ["jimeng-video-4.0", "jimeng-video-3.0"],
     },
-    {
-      id: "chatfire",
-      name: "Chatfire",
-      models: [
-        "doubao-seedance-1-5-pro-251215",
-        "doubao-seedance-1-0-lite-i2v-250428",
-        "doubao-seedance-1-0-lite-t2v-250428",
-        "doubao-seedance-1-0-pro-250528",
-        "doubao-seedance-1-0-pro-fast-251015",
-        "sora-2",
-        "sora-2-pro",
-      ],
-    },
-    { id: "openai", name: "OpenAI", models: ["sora-2", "sora-2-pro"] },
-    //    { id: 'minimax', name: 'MiniMax', models: ['MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-2.3-Fast', 'MiniMax-Hailuo-02'] }
   ],
 };
 
@@ -345,25 +313,9 @@ const fullEndpointExample = computed(() => {
       endpoint = "/chat/completions";
     }
   } else if (serviceType === "image") {
-    if (provider === "gemini" || provider === "google") {
-      endpoint = "/v1beta/models/{model}:generateContent";
-    } else {
-      endpoint = "/images/generations";
-    }
+    endpoint = "/images/generations";
   } else if (serviceType === "video") {
-    if (provider === "chatfire") {
-      endpoint = "/video/generations";
-    } else if (
-      provider === "doubao" ||
-      provider === "volcengine" ||
-      provider === "volces"
-    ) {
-      endpoint = "/contents/generations/tasks";
-    } else if (provider === "openai") {
-      endpoint = "/videos";
-    } else {
-      endpoint = "/video/generations";
-    }
+    endpoint = "/v1/videos/generations";
   }
 
   return baseUrl + endpoint;
@@ -416,6 +368,7 @@ const generateConfigName = (
     openai: "OpenAI",
     gemini: "Gemini",
     google: "Google",
+    jimeng: "Jimeng",
   };
 
   const serviceNames: Record<AIServiceType, string> = {
@@ -577,11 +530,12 @@ const handleProviderChange = () => {
   // 切换厂商时清空已选模型
   form.model = [];
 
-  // 根据厂商自动设置默认 base_url
-  if (form.provider === "gemini" || form.provider === "google") {
-    form.base_url = "https://api.chatfire.site";
+  // 根据厂商和服务类型自动设置默认 base_url
+  if (form.service_type === "image" && form.provider === "gemini") {
+    form.base_url = "https://api.tu-zi.com/v1";
+  } else if (form.service_type === "video" && form.provider === "jimeng") {
+    form.base_url = "https://jimeng-api-production-bfe1.up.railway.app";
   } else {
-    // openai, chatfire 等其他厂商
     form.base_url = "https://api.chatfire.site/v1";
   }
 

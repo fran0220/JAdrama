@@ -335,6 +335,8 @@ func (s *VideoGenerationService) ProcessVideoGeneration(videoGenID uint) {
 		"constraint_prompt", constraintPrompt,
 		"final_prompt", prompt)
 
+	// jimeng-api 同步返回视频结果（内部已完成轮询），HTTP 请求会阻塞较长时间（最长~15分钟）
+	// 由于 ProcessVideoGeneration 本身已在 goroutine 中执行，不会阻塞 API 响应
 	result, err := client.GenerateVideo(imageURL, prompt, opts...)
 	if err != nil {
 		s.log.Errorw("Video generation API call failed", "error", err, "id", videoGenID)
@@ -342,26 +344,22 @@ func (s *VideoGenerationService) ProcessVideoGeneration(videoGenID uint) {
 		return
 	}
 
-	// CRITICAL FIX: Validate TaskID before starting polling goroutine
-	// Empty TaskID would cause polling to fail silently or cause issues
+	if result.Completed && result.VideoURL != "" {
+		s.completeVideoGeneration(videoGenID, result.VideoURL, &result.Duration, &result.Width, &result.Height, nil)
+		return
+	}
+
+	// Fallback：如果返回了 TaskID 但未同步完成（理论上 jimeng-api 不会出现此情况）
 	if result.TaskID != "" {
 		s.db.Model(&videoGen).Updates(map[string]interface{}{
 			"task_id": result.TaskID,
 			"status":  models.VideoStatusProcessing,
 		})
-		// Start background goroutine to poll task status
-		// This allows the API to return immediately while video generation continues asynchronously
-		// The goroutine will poll until completion, failure, or timeout (max 300 attempts * 10s = 50 minutes)
 		go s.pollTaskStatus(videoGenID, result.TaskID, videoGen.Provider, videoGen.Model)
 		return
 	}
 
-	if result.VideoURL != "" {
-		s.completeVideoGeneration(videoGenID, result.VideoURL, &result.Duration, &result.Width, &result.Height, nil)
-		return
-	}
-
-	s.updateVideoGenError(videoGenID, "no task ID or video URL returned")
+	s.updateVideoGenError(videoGenID, "no video URL returned")
 }
 
 func (s *VideoGenerationService) pollTaskStatus(videoGenID uint, taskID string, provider string, model string) {
@@ -573,7 +571,6 @@ func (s *VideoGenerationService) updateVideoGenError(videoGenID uint, errorMsg s
 }
 
 func (s *VideoGenerationService) getVideoClient(provider string, modelName string) (video.VideoClient, error) {
-	// 根据模型名称获取AI配置
 	var config *models.AIServiceConfig
 	var err error
 
@@ -593,64 +590,34 @@ func (s *VideoGenerationService) getVideoClient(provider string, modelName strin
 		}
 	}
 
-	// 使用配置中的信息创建客户端
-	baseURL := config.BaseURL
-	apiKey := config.APIKey
 	model := modelName
 	if model == "" && len(config.Model) > 0 {
 		model = config.Model[0]
 	}
 
-	// 根据配置中的 provider 创建对应的客户端
-	var endpoint string
-	var queryEndpoint string
-
-	switch config.Provider {
-	case "chatfire":
-		endpoint = "/video/generations"
-		queryEndpoint = "/video/task/{taskId}"
-		return video.NewChatfireClient(baseURL, apiKey, model, endpoint, queryEndpoint), nil
-	case "doubao", "volcengine", "volces":
-		endpoint = "/contents/generations/tasks"
-		queryEndpoint = "/contents/generations/tasks/{taskId}"
-		return video.NewVolcesArkClient(baseURL, apiKey, model, endpoint, queryEndpoint), nil
-	case "openai":
-		// OpenAI Sora 使用 /v1/videos 端点
-		return video.NewOpenAISoraClient(baseURL, apiKey, model), nil
-	case "runway":
-		return video.NewRunwayClient(baseURL, apiKey, model), nil
-	case "pika":
-		return video.NewPikaClient(baseURL, apiKey, model), nil
-	case "minimax":
-		return video.NewMinimaxClient(baseURL, apiKey, model), nil
-	default:
-		return nil, fmt.Errorf("unsupported video provider: %s", provider)
-	}
+	return video.NewJimengClient(config.BaseURL, config.APIKey, model), nil
 }
 
 func (s *VideoGenerationService) RecoverPendingTasks() {
 	var pendingVideos []models.VideoGeneration
-	// Query for pending tasks with non-empty task_id
-	// Note: Using IS NOT NULL and != '' to ensure we only get valid task IDs
-	if err := s.db.Where("status = ? AND task_id IS NOT NULL AND task_id != ''", models.VideoStatusProcessing).Find(&pendingVideos).Error; err != nil {
+	if err := s.db.Where("status = ?", models.VideoStatusProcessing).Find(&pendingVideos).Error; err != nil {
 		s.log.Errorw("Failed to load pending video tasks", "error", err)
+		return
+	}
+
+	if len(pendingVideos) == 0 {
 		return
 	}
 
 	s.log.Infow("Recovering pending video generation tasks", "count", len(pendingVideos))
 
+	// jimeng-api 不提供独立的 task status 查询接口
+	// 对于服务重启时遗留的 processing 状态记录，直接标记为 failed（需要用户手动重试）
 	for _, videoGen := range pendingVideos {
-		// CRITICAL FIX: Check for nil TaskID before dereferencing to prevent panic
-		// Even though we filter for non-empty task_id, GORM might still return nil pointers
-		// This nil check prevents a potential runtime panic
-		if videoGen.TaskID == nil || *videoGen.TaskID == "" {
-			s.log.Warnw("Skipping video generation with nil or empty TaskID", "id", videoGen.ID)
-			continue
-		}
-
-		// Start goroutine to poll task status for each pending video
-		// Each goroutine will poll independently until completion or timeout
-		go s.pollTaskStatus(videoGen.ID, *videoGen.TaskID, videoGen.Provider, videoGen.Model)
+		s.log.Warnw("Marking stale processing video as failed (service restarted)",
+			"id", videoGen.ID,
+			"task_id", videoGen.TaskID)
+		s.updateVideoGenError(videoGen.ID, "service restarted: video generation interrupted, please retry")
 	}
 }
 

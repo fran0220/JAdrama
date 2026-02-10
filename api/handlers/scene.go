@@ -20,22 +20,6 @@ func NewSceneHandler(db *gorm.DB, log *logger.Logger, imageGenService *services2
 	}
 }
 
-func (h *SceneHandler) GetStoryboardsForEpisode(c *gin.Context) {
-	episodeID := c.Param("episode_id")
-
-	storyboards, err := h.sceneService.GetScenesForEpisode(episodeID)
-	if err != nil {
-		h.log.Errorw("Failed to get storyboards for episode", "error", err, "episode_id", episodeID)
-		response.InternalError(c, err.Error())
-		return
-	}
-
-	response.Success(c, gin.H{
-		"storyboards": storyboards,
-		"total":       len(storyboards),
-	})
-}
-
 func (h *SceneHandler) UpdateScene(c *gin.Context) {
 	sceneID := c.Param("scene_id")
 

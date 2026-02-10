@@ -187,9 +187,9 @@
                   <el-button
                     size="small"
                     type="primary"
-                    @click="enterEpisodeWorkflow(row)"
+                    @click="enterGridWorkflow(row)"
                   >
-                    {{ $t("drama.management.goToEdit") }}
+                    九宫格流程
                   </el-button>
                   <el-button
                     size="small"
@@ -932,7 +932,7 @@ const formatDate = (date?: string) => {
 const createNewEpisode = () => {
   const nextEpisodeNumber = episodesCount.value + 1;
   router.push({
-    name: "EpisodeWorkflowNew",
+    name: "GridWorkflow",
     params: {
       id: route.params.id,
       episodeNumber: nextEpisodeNumber,
@@ -940,9 +940,9 @@ const createNewEpisode = () => {
   });
 };
 
-const enterEpisodeWorkflow = (episode: any) => {
+const enterGridWorkflow = (episode: any) => {
   router.push({
-    name: "EpisodeWorkflowNew",
+    name: "GridWorkflow",
     params: {
       id: route.params.id,
       episodeNumber: episode.episode_number,

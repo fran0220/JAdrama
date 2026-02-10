@@ -75,4 +75,5 @@ const (
 	ImageTypeScene      ImageType = "scene"      // 场景图片
 	ImageTypeProp       ImageType = "prop"       // 道具图片
 	ImageTypeStoryboard ImageType = "storyboard" // 分镜图片
+	ImageTypeGrid       ImageType = "grid"       // 九宫格图片
 )
